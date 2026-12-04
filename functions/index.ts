@@ -1,29 +1,6 @@
-interface GeoProperties {
-  asn: number;
-  countryName: string;
-  countryCodeAlpha2: string;
-  countryCodeAlpha3: string;
-  countryCodeNumeric: string;
-  regionName: string;
-  regionCode: string;
-  cityName: string;
-  latitude: number;
-  longitude: number;
-  cisp: string;
-}
-
-interface IncomingRequestEoProperties {
-  geo: GeoProperties;
-  uuid: string;
-  clientIp: string;
-}
-
-interface EORequest extends Request {
-  readonly eo: IncomingRequestEoProperties;
-}
-
 // 创建首页 HTML
-function createHomePage(): Response {
+function createHomePage(request: Request): Response {
+  const { origin, host } = new URL(request.url);
   const html = `<!DOCTYPE html>
 <html lang="zh">
 <head>
@@ -162,22 +139,22 @@ function createHomePage(): Response {
       
       <div class="example-box">
         <strong>Git Clone</strong>
-        <div class="code">git clone \${location.origin}/https://github.com/user/repo.git</div>
+        <div class="code">git clone ${origin}/https://github.com/user/repo.git</div>
       </div>
 
       <div class="example-box">
         <strong>Git Clone 私有仓库</strong>
-        <div class="code">git clone https://username:token@\${location.host}/https://github.com/user/private-repo.git</div>
+        <div class="code">git clone https://username:token@${host}/https://github.com/user/private-repo.git</div>
       </div>
 
       <div class="example-box">
         <strong>Wget 下载</strong>
-        <div class="code">wget \${location.origin}/https://github.com/user/repo/archive/master.zip</div>
+        <div class="code">wget ${origin}/https://github.com/user/repo/archive/master.zip</div>
       </div>
 
       <div class="example-box">
         <strong>Curl 下载</strong>
-        <div class="code">curl -O \${location.origin}/https://raw.githubusercontent.com/user/repo/main/file.txt</div>
+        <div class="code">curl -O ${origin}/https://raw.githubusercontent.com/user/repo/main/file.txt</div>
       </div>
     </div>
 
@@ -208,7 +185,7 @@ function createHomePage(): Response {
       }
       
       // 打开新窗口下载
-      window.open(proxyUrl, '_blank');
+      window.open(proxyUrl, '_blank', 'noopener');
     }
     
     // 支持回车键下载
@@ -244,23 +221,11 @@ export async function onRequestOptions() {
 }
 
 // 处理根路径请求 - 显示首页
-export async function onRequest({ request }: { request: EORequest }) {
+export async function onRequest({ request }: { request: Request }) {
   if (request.method === 'GET') {
-    // 检查客户端地理位置，如果是中国IP则返回404
-    const geo = request.eo?.geo;
-    if (geo && geo.countryCodeAlpha2 === 'CN') {
-      return new Response('Not Found', {
-        status: 404,
-        headers: {
-          'Content-Type': 'text/plain; charset=UTF-8',
-          'X-Robots-Tag': 'noindex, nofollow, nosnippet, noarchive',
-        }
-      });
-    }
-    
-    return createHomePage();
+    return createHomePage(request);
   }
-  
+
   // 对于非 GET 请求，返回方法不被支持的错误
   return new Response(
     JSON.stringify({ 

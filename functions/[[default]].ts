@@ -92,39 +92,6 @@ function parseGitHubUrl(urlStr: string): { hostname: string; path: string; isVal
   }
 }
 
-// 处理 git clone 请求的特殊路径
-function handleGitClonePath(path: string, hostname: string): { hostname: string; path: string } {
-  // git clone 相关的路径模式
-  const gitPatterns = [
-    /^\/.*\.git$/,
-    /^\/.*\.git\/(info|HEAD|objects|refs)/,
-    /^\/.*\/info\/refs$/,
-    /^\/.*\/git-upload-pack$/,
-    /^\/.*\/git-receive-pack$/
-  ];
-
-  // 检查是否匹配 git 相关路径
-  const isGitPath = gitPatterns.some(pattern => pattern.test(path));
-  
-  if (isGitPath && hostname === 'github.com') {
-    // 对于 git 操作，保持使用 github.com
-    return { hostname: 'github.com', path };
-  }
-
-  // 处理 archive 下载（zip/tar.gz）
-  if (path.includes('/archive/')) {
-    return { hostname: 'codeload.github.com', path };
-  }
-
-  // 处理 releases 下载
-  if (path.includes('/releases/download/')) {
-    return { hostname: 'github.com', path };
-  }
-
-  return { hostname, path };
-}
-
-
 // 处理所有请求（除了根路径，根路径由 index.ts 处理）
 export async function onRequest({ request }: { request: EORequest }) {
   const url = new URL(request.url);
@@ -149,11 +116,8 @@ export async function onRequest({ request }: { request: EORequest }) {
     );
   }
 
-  // 处理 git clone 特殊路径
-  const gitPath = handleGitClonePath(githubInfo.path, githubInfo.hostname);
-  
-  // 构造目标 URL
-  const targetUrl = `https://${gitPath.hostname}${gitPath.path}`;
+  // 保留 GitHub 的原始路径，由上游重定向到正确的下载地址。
+  const targetUrl = `https://${githubInfo.hostname}${githubInfo.path}`;
 
   // 准备请求头
   const headers = new Headers(request.headers);
@@ -209,7 +173,7 @@ export async function onRequest({ request }: { request: EORequest }) {
     if (contentType && (contentType.includes('application/zip') || 
                         contentType.includes('application/x-gzip') ||
                         contentType.includes('application/octet-stream'))) {
-      const filename = gitPath.path.split('/').pop() || 'download';
+      const filename = githubInfo.path.split('/').pop() || 'download';
       newResponse.headers.set('Content-Disposition', `attachment; filename="${filename}"`);
     }
 
